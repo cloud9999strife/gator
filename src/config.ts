@@ -7,8 +7,8 @@ export type Config = {
     currentUserName: string
 };
 
-export async function setUser(currentUserName: string) {
-    const existingConfig = await readConfig();
+export function setUser(currentUserName: string): void {
+    const existingConfig = readConfig();
     if (!existingConfig) {
         return;
     }
@@ -21,13 +21,14 @@ export async function setUser(currentUserName: string) {
     };
 
     const jsonString = JSON.stringify(configToSave, null, 4);
-    await fs.promises.writeFile(getConfigFilePath(), jsonString);
+    fs.writeFileSync(getConfigFilePath(), jsonString);
 }
 
-export async function readConfig(): Promise <Config | null> {
+export function readConfig(): Config | null {
     try {
-        const raw = await fs.promises.readFile(getConfigFilePath(), 'utf8');
+        const raw = fs.readFileSync(getConfigFilePath(), 'utf8');
         const parsedData = JSON.parse(raw);
+        
         return {
             dbUrl: parsedData.db_url,
             currentUserName: parsedData.current_user_name
