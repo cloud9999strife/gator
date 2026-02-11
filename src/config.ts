@@ -24,7 +24,7 @@ export function setUser(currentUserName: string): void {
     fs.writeFileSync(getConfigFilePath(), jsonString);
 }
 
-export function readConfig(): Config | null {
+export function readConfig(): Config {
     try {
         const raw = fs.readFileSync(getConfigFilePath(), 'utf8');
         const parsedData = JSON.parse(raw);
@@ -35,7 +35,7 @@ export function readConfig(): Config | null {
         };
     } catch (error) {
         console.error('Error reading or parsing file:', error);
-        return null;
+        process.exit(1);
     }
 }
 
