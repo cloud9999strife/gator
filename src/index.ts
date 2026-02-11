@@ -1,6 +1,6 @@
 import { CommandHandler } from "./command_handler";
 import { readConfig, setUser } from "./config";
-import { createUser, getUser, resetUsers } from "./lib/db/queries/users";
+import { createUser, getUser, getUsers, resetUsers } from "./lib/db/queries/users";
 
 export type CommandsRegistry = Record<string, CommandHandler>;
 
@@ -9,6 +9,7 @@ async function main() {
     registerCommand(registry, 'login', handlerLogin);
     registerCommand(registry, 'register', handlerRegister);
     registerCommand(registry, 'reset', handlerResetUsers);
+    registerCommand(registry, 'users', handlerListUsers);
 
     const args = process.argv
     console.log(args);
@@ -50,6 +51,19 @@ async function handlerLogin(cmdName: string, ...args: string[]): Promise<void> {
 
     setUser(userName);
     console.log(`${userName} has been set as the current user.`);
+}
+
+async function handlerListUsers(cmdName: string, ...args: string[]): Promise<void> {
+    const users = await getUsers();
+    const currentUserName = readConfig().currentUserName;
+    for(const user of users) {
+        if (user.name == currentUserName) {
+            console.log(`${user.name} (current)`);
+        } else {
+            console.log(`${user.name}`);
+        }
+    }
+    process.exit(0);
 }
 
 async function handlerResetUsers(cmdName: string, ...args: string[]): Promise<void> {
