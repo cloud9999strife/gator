@@ -18,5 +18,5 @@ export async function getUsers() {
 }
 
 export async function resetUsers() {
-    await db.execute(`TRUNCATE TABLE users RESTART IDENTITY;`);
+    await db.execute(`TRUNCATE TABLE users RESTART IDENTITY CASCADE;`);
 }

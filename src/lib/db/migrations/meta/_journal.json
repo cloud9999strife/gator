@@ -8,6 +8,13 @@
       "when": 1770739658412,
       "tag": "0000_illegal_dragon_man",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1770902474904,
+      "tag": "0001_green_sunfire",
+      "breakpoints": true
     }
   ]
 }

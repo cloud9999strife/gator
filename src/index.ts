@@ -1,6 +1,10 @@
+import { XMLParser } from "fast-xml-parser";
 import { CommandHandler } from "./command_handler";
 import { readConfig, setUser } from "./config";
 import { createUser, getUser, getUsers, resetUsers } from "./lib/db/queries/users";
+import { RSSFeed, RSSItem } from "./rss_feed";
+import { createFeed, getFeeds } from "./lib/db/queries/feeds";
+import { Feed, User } from "./lib/db/schema";
 
 export type CommandsRegistry = Record<string, CommandHandler>;
 
@@ -10,6 +14,8 @@ async function main() {
     registerCommand(registry, 'register', handlerRegister);
     registerCommand(registry, 'reset', handlerResetUsers);
     registerCommand(registry, 'users', handlerListUsers);
+    registerCommand(registry, 'agg', handlerAggregate);
+    registerCommand(registry, 'addfeed', handlerAddFeed);
 
     const args = process.argv
     console.log(args);
@@ -92,6 +98,39 @@ async function handlerRegister(cmdName: string, ...args: string[]): Promise<void
     console.log(result);
 }
 
+async function handlerAggregate(cmdName: string, ...args: string[]) {
+    // if (args.length == 0) {
+    //     throw new Error('A url is required for aggregation');
+    // }
+
+    // if (args.length != 1) {
+    //     throw new Error('Registration takes only one argument');
+    // }
+
+    const feed = await fetchFeed('https://www.wagslane.dev/index.xml');
+    console.log(JSON.stringify(feed, null, 2));
+}
+
+async function handlerAddFeed(cmdName: string, ...args: string[]) {
+    if (args.length != 2) {
+        throw new Error('Specify a name and url for adding a feed');
+    }
+
+    const config = readConfig();
+    const existingUser: User = await getUser(config.currentUserName);
+    if (!existingUser) {
+        throw new Error(`You must login before adding a feed`);
+    }
+
+    const feed: Feed = await createFeed(args[0], args[1], existingUser.id);
+    printFeed(feed, existingUser);
+}
+
+async function printFeed(feed: Feed, user: User) {
+    console.log(feed);
+    console.log(user);
+}
+
 function registerCommand(registry: CommandsRegistry, cmdName: string, handler: CommandHandler) {
     registry[cmdName] = handler;
 }
@@ -104,5 +143,37 @@ async function runCommand(registry: CommandsRegistry, cmdName: string, ...args: 
     } else {
         console.error(`Unknown command: "${cmdName}"`);
         console.log(`Available: ${Object.keys(registry).join(", ")}`);
+    }
+}
+
+async function fetchFeed(feedURL: string): Promise<RSSFeed | null> {
+    try {
+        const response = await fetch(feedURL, {
+        method: 'GET',
+        headers: {
+        'Accept': 'application/xml, text/xml, */*',
+        'User-Agent': 'gator'
+        },
+        });
+
+        const result = await response.text();
+        const parser = new XMLParser({
+            isArray: (name) => name === "item",
+            ignoreAttributes: false 
+        });
+
+        const jsonObj = parser.parse(result);
+        const feed: RSSFeed = jsonObj.rss.channel ? jsonObj.rss : jsonObj;
+
+        // var items: RSSItem[] = [];
+
+        // if (Array.isArray(feed.channel.item)) {
+        //     items = feed.channel.item;
+        // }
+
+        return feed;
+    } catch (error) {
+        console.error("Error fetching feed:", error);
+        return null;
     }
 }
