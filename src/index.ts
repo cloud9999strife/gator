@@ -1,7 +1,7 @@
 import { XMLParser } from "fast-xml-parser";
 import { CommandHandler } from "./command_handler";
 import { readConfig, setUser } from "./config";
-import { createUser, getUser, getUsers, resetUsers } from "./lib/db/queries/users";
+import { createUser, getUser, getUserById, getUsers, resetUsers } from "./lib/db/queries/users";
 import { RSSFeed, RSSItem } from "./rss_feed";
 import { createFeed, getFeeds } from "./lib/db/queries/feeds";
 import { Feed, User } from "./lib/db/schema";
@@ -16,6 +16,7 @@ async function main() {
     registerCommand(registry, 'users', handlerListUsers);
     registerCommand(registry, 'agg', handlerAggregate);
     registerCommand(registry, 'addfeed', handlerAddFeed);
+    registerCommand(registry, 'feeds', handlerFeeds);
 
     const args = process.argv
     console.log(args);
@@ -124,6 +125,14 @@ async function handlerAddFeed(cmdName: string, ...args: string[]) {
 
     const feed: Feed = await createFeed(args[0], args[1], existingUser.id);
     printFeed(feed, existingUser);
+}
+
+async function handlerFeeds(cmdName: string, ...args: string[]) {
+    const feeds: Feed[] = await getFeeds();
+    for(const feed of feeds) {
+        const user: User = await getUserById(feed.userId);
+        printFeed(feed, user);
+    }
 }
 
 async function printFeed(feed: Feed, user: User) {
