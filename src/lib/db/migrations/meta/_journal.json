@@ -15,6 +15,13 @@
       "when": 1770902474904,
       "tag": "0001_green_sunfire",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1770979420297,
+      "tag": "0002_cute_wither",
+      "breakpoints": true
     }
   ]
 }

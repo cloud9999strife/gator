@@ -3,8 +3,9 @@ import { CommandHandler } from "./command_handler";
 import { readConfig, setUser } from "./config";
 import { createUser, getUser, getUserById, getUsers, resetUsers } from "./lib/db/queries/users";
 import { RSSFeed, RSSItem } from "./rss_feed";
-import { createFeed, getFeeds } from "./lib/db/queries/feeds";
+import { createFeed, getFeedByUrl, getFeeds } from "./lib/db/queries/feeds";
 import { Feed, User } from "./lib/db/schema";
+import { createFeedFollow, getFeedFollowsForUser } from "./lib/db/queries/feedFollows";
 
 export type CommandsRegistry = Record<string, CommandHandler>;
 
@@ -17,6 +18,8 @@ async function main() {
     registerCommand(registry, 'agg', handlerAggregate);
     registerCommand(registry, 'addfeed', handlerAddFeed);
     registerCommand(registry, 'feeds', handlerFeeds);
+    registerCommand(registry, 'follow', handlerFollow);
+    registerCommand(registry, 'following', handlerFollowing);
 
     const args = process.argv
     console.log(args);
@@ -125,6 +128,7 @@ async function handlerAddFeed(cmdName: string, ...args: string[]) {
 
     const feed: Feed = await createFeed(args[0], args[1], existingUser.id);
     printFeed(feed, existingUser);
+    await createFeedFollow(existingUser.id, feed.id);
 }
 
 async function handlerFeeds(cmdName: string, ...args: string[]) {
@@ -132,6 +136,31 @@ async function handlerFeeds(cmdName: string, ...args: string[]) {
     for(const feed of feeds) {
         const user: User = await getUserById(feed.userId);
         printFeed(feed, user);
+    }
+}
+
+async function handlerFollow(cmdName: string, ...args: string[]) {
+    if (args.length != 1) {
+        throw new Error('You must specify a URL to follow.');
+    }
+
+    const feed = await getFeedByUrl(args[0]);
+    const config = readConfig();
+    const user: User = await getUser(config.currentUserName);
+
+    await createFeedFollow(user.id, feed.id);
+    console.log(feed.name);
+    console.log(user.name);
+}
+
+async function handlerFollowing(cmdName: string, ...args: string[]) {
+    const config = readConfig();
+    const user: User = await getUser(config.currentUserName);
+
+    const feedFollows = await getFeedFollowsForUser(user.id);
+
+    for(const feedFollow of feedFollows) {
+        console.log(feedFollow.feeds.name);
     }
 }
 
@@ -173,12 +202,6 @@ async function fetchFeed(feedURL: string): Promise<RSSFeed | null> {
 
         const jsonObj = parser.parse(result);
         const feed: RSSFeed = jsonObj.rss.channel ? jsonObj.rss : jsonObj;
-
-        // var items: RSSItem[] = [];
-
-        // if (Array.isArray(feed.channel.item)) {
-        //     items = feed.channel.item;
-        // }
 
         return feed;
     } catch (error) {
