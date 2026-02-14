@@ -14,6 +14,10 @@ export async function createFeedFollow(userId: string, feedId: string) {
     return result;
 }
 
+export async function unfollowFeed(userId: string, feedId: string) {
+    await db.delete(feedFollows).where(and(eq(feedFollows.userId, userId), eq(feedFollows.feedId, feedId)));
+}
+
 export async function getFeedFollowsForUser(userId: string) {
     const results = await db.select()
         .from(feedFollows)

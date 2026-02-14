@@ -5,7 +5,7 @@ import { createUser, getUser, getUserById, getUsers, resetUsers } from "./lib/db
 import { RSSFeed, RSSItem } from "./rss_feed";
 import { createFeed, getFeedByUrl, getFeeds } from "./lib/db/queries/feeds";
 import { Feed, User } from "./lib/db/schema";
-import { createFeedFollow, getFeedFollowsForUser } from "./lib/db/queries/feedFollows";
+import { createFeedFollow, getFeedFollowsForUser, unfollowFeed } from "./lib/db/queries/feedFollows";
 
 export type CommandsRegistry = Record<string, CommandHandler>;
 
@@ -20,6 +20,7 @@ async function main() {
     registerCommand(registry, 'feeds', handlerFeeds);
     registerCommand(registry, 'follow', await middlewareLoggedIn(handlerFollow));
     registerCommand(registry, 'following', await middlewareLoggedIn(handlerFollowing));
+    registerCommand(registry, 'unfollow', await middlewareLoggedIn(handlerUnfollow));
 
     const args = process.argv
     console.log(args);
@@ -155,6 +156,17 @@ async function handlerFollow(cmdName: string, user: User, ...args: string[]) {
     await createFeedFollow(user.id, feed.id);
     console.log(feed.name);
     console.log(user.name);
+}
+
+async function handlerUnfollow(cmdName: string, user: User, ...args: string[]) {
+    if (args.length != 1) {
+        throw new Error('You must specify a URL to unfollow.');
+    }
+
+    const feed = await getFeedByUrl(args[0]);
+
+    await unfollowFeed(user.id, feed.id);
+    console.log(`${user.name} has unfollowed ${feed.name}.`);
 }
 
 async function handlerFollowing(cmdName: string, user: User, ...args: string[]) {
