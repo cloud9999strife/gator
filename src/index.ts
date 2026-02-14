@@ -1,5 +1,5 @@
 import { XMLParser } from "fast-xml-parser";
-import { CommandHandler } from "./command_handler";
+import { CommandHandler, UserCommandHandler } from "./command_handler";
 import { readConfig, setUser } from "./config";
 import { createUser, getUser, getUserById, getUsers, resetUsers } from "./lib/db/queries/users";
 import { RSSFeed, RSSItem } from "./rss_feed";
@@ -16,10 +16,10 @@ async function main() {
     registerCommand(registry, 'reset', handlerResetUsers);
     registerCommand(registry, 'users', handlerListUsers);
     registerCommand(registry, 'agg', handlerAggregate);
-    registerCommand(registry, 'addfeed', handlerAddFeed);
+    registerCommand(registry, 'addfeed', await middlewareLoggedIn(handlerAddFeed));
     registerCommand(registry, 'feeds', handlerFeeds);
-    registerCommand(registry, 'follow', handlerFollow);
-    registerCommand(registry, 'following', handlerFollowing);
+    registerCommand(registry, 'follow', await middlewareLoggedIn(handlerFollow));
+    registerCommand(registry, 'following', await middlewareLoggedIn(handlerFollowing));
 
     const args = process.argv
     console.log(args);
@@ -43,6 +43,18 @@ async function main() {
 }
 
 main();
+
+async function middlewareLoggedIn(handler: UserCommandHandler): Promise<CommandHandler> {
+    return async (cmdName: string, ...args: string[]) => {
+        const config = readConfig();
+        const existingUser: User = await getUser(config.currentUserName);
+        if (!existingUser) {
+            throw new Error(`User ${args[0]} not found`);
+        }
+
+        return handler(cmdName, existingUser, ...args);
+    };
+}
 
 async function handlerLogin(cmdName: string, ...args: string[]): Promise<void> {
     if (args.length == 0) {
@@ -115,20 +127,14 @@ async function handlerAggregate(cmdName: string, ...args: string[]) {
     console.log(JSON.stringify(feed, null, 2));
 }
 
-async function handlerAddFeed(cmdName: string, ...args: string[]) {
+async function handlerAddFeed(cmdName: string, user: User, ...args: string[]) {
     if (args.length != 2) {
         throw new Error('Specify a name and url for adding a feed');
     }
 
-    const config = readConfig();
-    const existingUser: User = await getUser(config.currentUserName);
-    if (!existingUser) {
-        throw new Error(`You must login before adding a feed`);
-    }
-
-    const feed: Feed = await createFeed(args[0], args[1], existingUser.id);
-    printFeed(feed, existingUser);
-    await createFeedFollow(existingUser.id, feed.id);
+    const feed: Feed = await createFeed(args[0], args[1], user.id);
+    printFeed(feed, user);
+    await createFeedFollow(user.id, feed.id);
 }
 
 async function handlerFeeds(cmdName: string, ...args: string[]) {
@@ -139,24 +145,19 @@ async function handlerFeeds(cmdName: string, ...args: string[]) {
     }
 }
 
-async function handlerFollow(cmdName: string, ...args: string[]) {
+async function handlerFollow(cmdName: string, user: User, ...args: string[]) {
     if (args.length != 1) {
         throw new Error('You must specify a URL to follow.');
     }
 
     const feed = await getFeedByUrl(args[0]);
-    const config = readConfig();
-    const user: User = await getUser(config.currentUserName);
 
     await createFeedFollow(user.id, feed.id);
     console.log(feed.name);
     console.log(user.name);
 }
 
-async function handlerFollowing(cmdName: string, ...args: string[]) {
-    const config = readConfig();
-    const user: User = await getUser(config.currentUserName);
-
+async function handlerFollowing(cmdName: string, user: User, ...args: string[]) {
     const feedFollows = await getFeedFollowsForUser(user.id);
 
     for(const feedFollow of feedFollows) {
