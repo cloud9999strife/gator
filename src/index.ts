@@ -3,11 +3,13 @@ import { CommandHandler, UserCommandHandler } from "./command_handler";
 import { readConfig, setUser } from "./config";
 import { createUser, getUser, getUserById, getUsers, resetUsers } from "./lib/db/queries/users";
 import { RSSFeed, RSSItem } from "./rss_feed";
-import { createFeed, getFeedByUrl, getFeeds } from "./lib/db/queries/feeds";
+import { createFeed, getFeedByUrl, getFeeds, getNextFeedToFetch, markFeedFetched } from "./lib/db/queries/feeds";
 import { Feed, User } from "./lib/db/schema";
 import { createFeedFollow, getFeedFollowsForUser, unfollowFeed } from "./lib/db/queries/feedFollows";
 
 export type CommandsRegistry = Record<string, CommandHandler>;
+
+var interval: NodeJS.Timeout;
 
 async function main() {
     var registry: CommandsRegistry = {};
@@ -116,16 +118,78 @@ async function handlerRegister(cmdName: string, ...args: string[]): Promise<void
 }
 
 async function handlerAggregate(cmdName: string, ...args: string[]) {
-    // if (args.length == 0) {
-    //     throw new Error('A url is required for aggregation');
-    // }
+    console.log('Aggregation started.');
+    if (args.length == 0) {
+        throw new Error('A refresh interval (time between requests) is required for aggregation');
+    }
 
-    // if (args.length != 1) {
-    //     throw new Error('Registration takes only one argument');
-    // }
+    if (args.length != 1) {
+        throw new Error('Aggregation takes only one argument; the refresh interval');
+    }
 
-    const feed = await fetchFeed('https://www.wagslane.dev/index.xml');
-    console.log(JSON.stringify(feed, null, 2));
+    const duration = parseDuration(args[0]);
+
+    console.log(`Collecting feeds every ${args[0]}.`);
+
+    try {
+        await scrapeFeeds();
+
+        interval = setInterval(async () => {
+            await scrapeFeeds();
+        }, duration);
+    } catch (error) {
+        console.log('Error scraping feeds');
+        console.log(error);
+    }
+
+    await new Promise<void>((resolve) => {
+    process.on("SIGINT", () => {
+        console.log("Shutting down feed aggregator...");
+        clearInterval(interval);
+        resolve();
+    });
+});
+}
+
+function parseDuration(durationStr: string): number {
+    const regex = /^(\d+)(ms|s|m|h)$/;
+    const match = durationStr.match(regex);
+
+    if (!match) {
+        throw new Error(`Invalid duration format: ${durationStr}`)
+    }
+
+    const value = parseInt(match[1], 10);
+    const unit = match[2];
+
+    switch (unit) {
+        case "ms":
+            return value;
+        case "s":
+            return value * 1000;
+        case "m":
+            return value * 60 * 1000;
+        case "h":
+            return value * 60 * 60 * 1000;
+        default:
+            return value;
+    }
+}
+
+async function scrapeFeeds() {
+    const nextFeedToFetch = await getNextFeedToFetch();
+
+    if (!nextFeedToFetch) {
+        return;
+    }
+
+    await markFeedFetched(nextFeedToFetch.id);
+
+    const fetchedFeed = await fetchFeed(nextFeedToFetch.url);
+
+    for(const item of fetchedFeed?.channel.item ?? []) {
+        console.log(item.title);
+    }
 }
 
 async function handlerAddFeed(cmdName: string, user: User, ...args: string[]) {

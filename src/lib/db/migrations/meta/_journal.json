@@ -22,6 +22,13 @@
       "when": 1770979420297,
       "tag": "0002_cute_wither",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1771084410197,
+      "tag": "0003_hot_supreme_intelligence",
+      "breakpoints": true
     }
   ]
 }
