@@ -29,6 +29,13 @@
       "when": 1771084410197,
       "tag": "0003_hot_supreme_intelligence",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1771217467939,
+      "tag": "0004_easy_goliath",
+      "breakpoints": true
     }
   ]
 }

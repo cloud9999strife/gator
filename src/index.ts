@@ -6,6 +6,7 @@ import { RSSFeed, RSSItem } from "./rss_feed";
 import { createFeed, getFeedByUrl, getFeeds, getNextFeedToFetch, markFeedFetched } from "./lib/db/queries/feeds";
 import { Feed, User } from "./lib/db/schema";
 import { createFeedFollow, getFeedFollowsForUser, unfollowFeed } from "./lib/db/queries/feedFollows";
+import { createPost, getPostsForUser } from "./lib/db/queries/posts";
 
 export type CommandsRegistry = Record<string, CommandHandler>;
 
@@ -23,6 +24,7 @@ async function main() {
     registerCommand(registry, 'follow', await middlewareLoggedIn(handlerFollow));
     registerCommand(registry, 'following', await middlewareLoggedIn(handlerFollowing));
     registerCommand(registry, 'unfollow', await middlewareLoggedIn(handlerUnfollow));
+    registerCommand(registry, 'browse', await middlewareLoggedIn(handlerBrowse));
 
     const args = process.argv
     console.log(args);
@@ -188,7 +190,32 @@ async function scrapeFeeds() {
     const fetchedFeed = await fetchFeed(nextFeedToFetch.url);
 
     for(const item of fetchedFeed?.channel.item ?? []) {
-        console.log(item.title);
+        var publicationDate = parseFeedDate(item.pubDate);
+        createPost(item.title, item.link, nextFeedToFetch.id, item.description, publicationDate);
+    }
+}
+
+function parseFeedDate(dateString: string): Date | null {
+  const parsedDate = new Date(dateString);
+
+  if (isNaN(parsedDate.getTime())) {
+    return null;
+  }
+
+  return parsedDate;
+}
+
+async function handlerBrowse(cmdName: string, user: User, ...args: string[]) {
+    var limit = 2;
+
+    if (args.length == 1) {
+        const parsedLimit = Number(args[0]);
+        limit = isNaN(parsedLimit) ? 2 : parsedLimit;
+    }
+
+    const posts = await getPostsForUser(user.id, limit);
+    for (const post of posts) {
+        console.log(post);
     }
 }
 
